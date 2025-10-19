@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: 3-tier-application
+  namespace: argocd
+spec:
+  generators:
+  - list:
+      elements:
+      - component: frontend
+        namespace: app-frontend
+        path: k8s-manifests/overlays/production/frontend
+      - component: backend
+        namespace: app-backend
+        path: k8s-manifests/overlays/production/backend
+      - component: database
+        namespace: app-database
+        path: k8s-manifests/overlays/production/database
+
+  template:
+    metadata:
+      name: '{{component}}'
+    spec:
+      project: default
+
+      source:
+        repoURL: https://github.com/14Rahul/gitops-eks-project
+        targetRevision: HEAD
+        path: '{{path}}'
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{namespace}}'
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+        - CreateNamespace=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+
+      revisionHistoryLimit: 3

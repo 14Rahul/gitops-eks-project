@@ -1,0 +1,52 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: backend-scaler
+  labels:
+    app: backend
+spec:
+  scaleTargetRef:
+    name: backend
+  minReplicaCount: 2
+  maxReplicaCount: 20
+  pollingInterval: 30
+  cooldownPeriod: 300
+  triggers:
+  # CPU-based scaling
+  - type: cpu
+    metricType: Utilization
+    metadata:
+      value: "70"
+
+  # Memory-based scaling
+  - type: memory
+    metricType: Utilization
+    metadata:
+      value: "80"
+
+  # Prometheus metrics-based scaling (HTTP requests per second)
+  - type: prometheus
+    metadata:
+      serverAddress: http://prometheus-server.monitoring:9090
+      metricName: http_requests_per_second
+      query: |
+        sum(rate(http_requests_total{app="backend"}[1m]))
+      threshold: "100"
+
+  # Redis queue length scaling
+  - type: redis
+    metadata:
+      address: redis.app-database:6379
+      listName: task_queue
+      listLength: "10"
+
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: redis-auth
+spec:
+  secretTargetRef:
+  - parameter: password
+    name: redis-secret
+    key: password
